@@ -1,10 +1,32 @@
 # open-punto-switcher
 
-Исправление текста, набранного не в той раскладке (EN ↔ RU), по клавише **Pause**. Это замена Punto Switcher без
-автопереключения, без сети и без записи набранного текста на диск. Сделано на AutoHotkey v2, работает в Windows 10/11.
+**Открытая альтернатива Punto Switcher для Windows.** Исправляет текст, набранный не в той раскладке (`ghbdtn` →
+`привет`, `руддщ` → `hello`), по клавише **Pause** и сразу переключает раскладку. Без автопереключения, без сети, без
+записи набранного текста на диск. Работает в браузерах, мессенджерах, редакторах и терминалах (Windows Terminal).
 
-*English: press Pause to retype the last word (or the selection) typed in the wrong keyboard layout, English ↔ Russian.
-No auto-switching, no network, nothing typed is written to disk. Install: `powershell -ExecutionPolicy Bypass -File .\install.ps1`.*
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
+![AutoHotkey v2](https://img.shields.io/badge/AutoHotkey-v2-334455)
+
+[English](#english) · [Установка](#установка) · [Вопросы](#вопросы)
+
+## Почему open-punto-switcher
+
+Набрали полфразы в английской раскладке вместо русской (или наоборот) — Pause, и текст перепечатан в правильной
+раскладке, каретка в его конце, раскладка переключена: можно печатать дальше.
+
+- **Нативная.** Таблицы перевода строятся из раскладок, установленных в самой Windows (`ToUnicodeEx` по каждой
+  клавише), поэтому любой вариант английской и русской раскладки переводится правильно. Раскладка переключается
+  штатным сообщением Windows, вставка идёт через системный буфер обмена с пометкой «не сохранять в историю».
+  Работает и в окнах, запущенных от администратора (UI Access), и в терминалах.
+- **Лёгкая и быстрая.** Около 730 строк кода, около 3,5 МБ памяти; исправление делается на месте, без сети и без
+  фоновой обработки всего набранного — только по нажатию Pause.
+- **Открытая.** Лицензия MIT, весь код можно прочитать за вечер. Тесты, включая живой прогон в тестовом окне, —
+  в `tests\`.
+- **Безопасная.** Сетевых обращений нет. Набранный текст не пишется на диск, в журнале только события (длина,
+  направление, имя процесса). В памяти — только недавно набранное (300 символов, в терминале до 4000 после
+последнего Enter). Ничего не меняется само:
+  автопереключения и ложных срабатываний нет.
 
 ## Что делает
 
@@ -28,12 +50,13 @@ No auto-switching, no network, nothing typed is written to disk. Install: `power
 Нужны Windows 10/11 x64, а также английская и русская раскладки. AutoHotkey v2 инсталлятор поставит сам.
 
 ```powershell
-git clone https://github.com/<owner>/open-punto-switcher
+git clone https://github.com/chasnoyt/open-punto-switcher
 cd open-punto-switcher
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Без git можно скачать ZIP (Code → Download ZIP), распаковать архив и в его папке выполнить ту же последнюю команду.
+Без git можно скачать [ZIP](https://github.com/chasnoyt/open-punto-switcher/archive/refs/heads/main.zip), распаковать
+архив и в его папке выполнить ту же последнюю команду.
 
 `install.ps1` делает следующее:
 
@@ -117,6 +140,48 @@ install.ps1, uninstall.ps1
 lib\ahk.ps1               поиск AutoHotkey и запуск тестов (общий для скриптов PowerShell)
 tests\                    test.ahk, test-target.ahk, run-tests.ps1
 ```
+
+## Вопросы
+
+**Как исправить текст, набранный не в той раскладке?** Нажать Pause сразу после слова — исправится последнее слово.
+Для фразы — выделить её и нажать Pause.
+
+**Чем отличается от Punto Switcher?** Здесь нет автопереключения, словарей и сети: только исправление по Pause.
+Код открыт, программа ставится в папку пользователя без прав администратора (кроме установки самого AutoHotkey).
+
+**Работает ли в терминале (Windows Terminal, консоль)?** Да: собственное выделение терминала исправляется на месте,
+если это конец только что набранного, иначе исправленный текст кладётся в буфер обмена.
+
+**Это не кейлоггер?** Программа видит нажатия, иначе не узнать последнее слово, но держит в памяти только недавнее,
+не пишет текст на диск и не обращается к сети — это проверяется по коду.
+
+**Есть ли версия для macOS или Linux?** Нет, только Windows 10/11.
+
+**Другие раскладки (украинская, белорусская)?** Пока только пара английская ↔ русская.
+
+## English
+
+**Open source Punto Switcher alternative for Windows: a wrong keyboard layout fixer.** Typed `ghbdtn` instead of
+`привет`? Press **Pause**: the last word (or the selected text) is retyped in the right layout, the caret is left at
+its end, and the keyboard layout is switched so you can keep typing. English ↔ Russian.
+
+- Native: conversion tables are built from the layouts installed in Windows (`ToUnicodeEx`), the layout is switched
+  with the standard Windows message, works in elevated windows (UI Access) and terminals.
+- Lightweight: about 730 lines of AutoHotkey v2, about 3.5 MB of memory, acts only when Pause is pressed.
+- Open: MIT license, tests included.
+- Private: no network access, nothing typed is written to disk (the log holds events only), no auto-switching.
+
+Install (Windows 10/11 x64, English and Russian layouts):
+
+```powershell
+git clone https://github.com/chasnoyt/open-punto-switcher
+cd open-punto-switcher
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+The installer offers to install AutoHotkey v2 through winget, runs the tests, copies the program to
+`%LOCALAPPDATA%\Programs\open-punto-switcher` and adds a Startup shortcut. Uninstall:
+`powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\open-punto-switcher\uninstall.ps1"`.
 
 ## Лицензия
 
