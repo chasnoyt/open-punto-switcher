@@ -53,7 +53,15 @@ function Stop-Install([string]$Text) {
 
 function Get-SourceVersion {
     $ErrorActionPreference = 'Continue'
-    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.git'))) { return 'unknown (not a git checkout)' }
+    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.git'))) {
+        # a downloaded archive: the newest version in CHANGELOG.md
+        $log = Join-Path $PSScriptRoot 'CHANGELOG.md'
+        if (Test-Path -LiteralPath $log) {
+            $h = @(Select-String -LiteralPath $log -Pattern '^## +([0-9][^ ]*)' | Select-Object -First 1)
+            if ($h) { return $h[0].Matches[0].Groups[1].Value + ' (archive)' }
+        }
+        return 'unknown (not a git checkout)'
+    }
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return 'unknown (git not found)' }
     $v = & git -C $PSScriptRoot describe --always --dirty --tags 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $v) { return 'unknown' }
@@ -99,7 +107,7 @@ if (-not $ahk) {
         $p = Start-Process -FilePath $winget.Source -ArgumentList $wingetArgs -Verb RunAs -Wait -PassThru
         Write-Note "winget exit code $($p.ExitCode)"
     } catch {
-        Stop-Install "winget was not started: $($_.Exception.Message)"
+        Stop-Install "winget was not started ($($_.Exception.Message)). Without administrator rights: install AutoHotkey v2 from https://www.autohotkey.com yourself, then run this script again."
     }
     $ahk = Find-AutoHotkey
     if (-not $ahk) { Stop-Install 'AutoHotkey v2 still not found after winget. Install it from https://www.autohotkey.com and run this script again.' }

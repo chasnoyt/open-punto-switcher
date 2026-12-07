@@ -8,8 +8,8 @@
 - Pause with a selection: the selected text is converted in place, the caret is left at its end, the layout switches.
 - Terminals (Windows Terminal, conhost, mintty, PuTTY, ConEmu): the terminal's own selection is fixed in place when
   it is the end of what was just typed; otherwise the fixed text goes to the clipboard.
-- Install: `git clone https://github.com/chasnoyt/open-punto-switcher` then
-  `powershell -ExecutionPolicy Bypass -File .\install.ps1` (installs for the current user, no administrator rights).
+- Install, one line: `powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/chasnoyt/open-punto-switcher/main/get.ps1 | iex"`
+  (installs for the current user; AutoHotkey v2 comes through winget if missing). Or the ZIP and `install.cmd`.
 
 ## Docs
 

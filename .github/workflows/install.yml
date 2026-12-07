@@ -1,0 +1,47 @@
+# A fresh install on clean Windows machines: AutoHotkey v2 through winget, the tests, the start, the uninstall.
+# windows-2022 is built like Windows 10 (21H2), windows-2025 like Windows 11 (24H2).
+name: install
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Russian keyboard layout next to the English one
+        shell: powershell
+        run: |
+          $list = Get-WinUserLanguageList
+          $list.Add('ru-RU')
+          Set-WinUserLanguageList $list -Force
+          (Get-WinUserLanguageList).InputMethodTips
+      - name: winget
+        shell: powershell
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Write-Host 'winget is missing on this image: installing it'
+            Install-PackageProvider -Name NuGet -Force | Out-Null
+            Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null
+            Repair-WinGetPackageManager -AllUsers -Latest
+          }
+          winget --version
+      - name: install.ps1 (AutoHotkey through winget, tests, start)
+        shell: powershell
+        run: .\install.ps1 -InstallAutoHotkey -Autostart Startup
+      - name: Running
+        shell: powershell
+        run: |
+          Get-Content "$env:LOCALAPPDATA\open-punto-switcher\events.log"
+          Get-CimInstance Win32_Process -Filter "Name LIKE 'AutoHotkey%'" | Select-Object ProcessId, Name | Format-Table
+      - name: uninstall.ps1
+        shell: powershell
+        run: |
+          & "$env:LOCALAPPDATA\Programs\open-punto-switcher\uninstall.ps1" -RemoveLogs
+          if (Test-Path "$env:LOCALAPPDATA\Programs\open-punto-switcher") { throw 'install folder left' }

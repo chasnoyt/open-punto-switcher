@@ -15,6 +15,9 @@ auto-switching, no network, nothing typed is written to disk.
   clipboard paste with delayed rendering, terminal handling (UI Automation).
 - `supervisor.ahk`: keeps the script running, acts on its exit code (0 closed on purpose, 2 no EN+RU layouts).
 - `install.ps1`, `uninstall.ps1`, `lib/ahk.ps1`: install for the current user, no administrator rights.
+- `get.ps1`: one-command install (`irm ... | iex`): downloads the main archive, runs `install.ps1` from it.
+- `install.cmd`: the same for a double click, keeps the window open.
+- `.github/workflows/install.yml`: fresh install on clean windows-2022 and windows-2025 runners.
 - `tests/`: `test.ahk` (logic, `uia`, `live` modes), `test-target.ahk`, `run-tests.ps1`.
 
 ## Commands

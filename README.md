@@ -51,14 +51,25 @@
 
 Нужны Windows 10/11 x64, а также английская и русская раскладки. AutoHotkey v2 инсталлятор поставит сам.
 
+**Одной командой.** Нажмите Win+R, введите `powershell` и вставьте строку:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/chasnoyt/open-punto-switcher/main/get.ps1 | iex"
+```
+
+[`get.ps1`](get.ps1) скачивает архив с GitHub во временную папку, запускает из него `install.ps1` и удаляет
+временную папку. Та же строка обновляет программу.
+
+**Без командной строки.** Скачайте [ZIP](https://github.com/chasnoyt/open-punto-switcher/archive/refs/heads/main.zip),
+распакуйте и дважды щёлкните `install.cmd`. Если Windows спросит про файл из интернета — «Запустить».
+
+**Через git:**
+
 ```powershell
 git clone https://github.com/chasnoyt/open-punto-switcher
 cd open-punto-switcher
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
-
-Без git можно скачать [ZIP](https://github.com/chasnoyt/open-punto-switcher/archive/refs/heads/main.zip), распаковать
-архив и в его папке выполнить ту же последнюю команду.
 
 `install.ps1` делает следующее:
 
@@ -93,7 +104,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 ## Обновление и удаление
 
-Обновление: `git pull`, затем снова `install.ps1`. Он заменит файлы и перезапустит работающую копию.
+Обновление: та же строка с `get.ps1` (или `git pull` и снова `install.ps1`). Файлы заменятся, работающая копия
+перезапустится.
 
 Удаление:
 
@@ -139,7 +151,7 @@ powershell -ExecutionPolicy Bypass -File .\tests\run-tests.ps1 -Mode live # пе
 open-punto-switcher.ahk   точка входа: горячая клавиша, журнал, перезапуск под UI Access
 lib\switcher.ahk          таблицы раскладок (из самих раскладок через ToUnicodeEx), буфер нажатий, исправление
 supervisor.ahk            «демон»: держит программу запущенной
-install.ps1, uninstall.ps1
+install.ps1, uninstall.ps1  установка и удаление; install.cmd — то же двойным щелчком, get.ps1 — одной командой
 lib\ahk.ps1               поиск AutoHotkey и запуск тестов (общий для скриптов PowerShell)
 tests\                    test.ahk, test-target.ahk, run-tests.ps1
 docs\demo.gif             демо для этой страницы
@@ -175,13 +187,14 @@ its end, and the keyboard layout is switched so you can keep typing. English ↔
 - Open: MIT license, tests included.
 - Private: no network access, nothing typed is written to disk (the log holds events only), no auto-switching.
 
-Install (Windows 10/11 x64, English and Russian layouts):
+Install (Windows 10/11 x64, English and Russian layouts), one line in PowerShell:
 
 ```powershell
-git clone https://github.com/chasnoyt/open-punto-switcher
-cd open-punto-switcher
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/chasnoyt/open-punto-switcher/main/get.ps1 | iex"
 ```
+
+Or download the [ZIP](https://github.com/chasnoyt/open-punto-switcher/archive/refs/heads/main.zip), unpack it and
+double-click `install.cmd`, or `git clone` and run `install.ps1`.
 
 The installer offers to install AutoHotkey v2 through winget, runs the tests, copies the program to
 `%LOCALAPPDATA%\Programs\open-punto-switcher` and adds a Startup shortcut. Uninstall:
