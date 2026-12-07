@@ -475,8 +475,17 @@ class LayoutFix {
         }
         pasted := LayoutFix.Paste(conv, hwnd)
         LayoutFix.Restore(saved)
-        if (pasted && !InStr(conv, "`n"))
-            SendInput("+{Left " LayoutFix.Graphemes(conv) "}")
+        if pasted {
+            ; The caret stays at the end of the pasted text. A single line is remembered as typed in the other layout:
+            ; Pause right away converts it back (Backspace over it and retype), typing on extends it.
+            if !(InStr(conv, "`n") || InStr(conv, "`r")) {
+                LayoutFix.Buf := [], LayoutFix.Hwnd := hwnd
+                loop parse conv
+                    LayoutFix.Buf.Push([A_LoopField, !typedRu])
+                LayoutFix.Span := {from: 1, to: LayoutFix.Buf.Length}
+            }
+            LayoutFix.SwitchLayout(hwnd, typedRu ? LayoutFix.Pair.En : LayoutFix.Pair.Ru)
+        }
         readers := ""
         for pid in LayoutFix.Renders
             readers .= (readers = "" ? "" : ",") LayoutFix.ProcName(pid)
@@ -590,24 +599,27 @@ class LayoutFix {
             LayoutFix.Log("clipboard restore failed: " e.Message)
     }
 
-    static Graphemes(text) {
-        n := 0
-        loop parse text {
-            o := Ord(A_LoopField)
-            if !(o >= 0xDC00 && o <= 0xDFFF)
-                n++
-        }
-        return n
-    }
-
-    ; WM_INPUTLANGCHANGEREQUEST to the focused control (or the window): the layout of that window's thread.
+    ; WM_INPUTLANGCHANGEREQUEST to the focused control (or the window): the layout of that window's thread, which is
+    ; the system layout while the window is in the foreground. Checked: not switched within 500 ms, the request goes
+    ; to the top-level window too, and a failure is logged.
     static SwitchLayout(hwnd, hkl) {
         target := hwnd
         try {
             if (focus := ControlGetFocus(hwnd))
                 target := focus
         }
-        DllCall("PostMessageW", "ptr", target, "uint", 0x50, "ptr", 0, "ptr", hkl)
+        targets := target = hwnd ? [hwnd] : [target, hwnd]
+        for t in targets {
+            DllCall("PostMessageW", "ptr", t, "uint", 0x50, "ptr", 0, "ptr", hkl)
+            t0 := A_TickCount
+            while A_TickCount - t0 < 500 {
+                if (LayoutFix.LayoutOf(hwnd) & 0xFFFF) = (hkl & 0xFFFF)
+                    return true
+                Sleep(15)
+            }
+        }
+        LayoutFix.Log(Format("layout: switch to {:#x} not confirmed, still {:#x}", hkl, LayoutFix.LayoutOf(hwnd)))
+        return false
     }
 
     ; Events only: lengths, direction, window and process names, never the text itself.

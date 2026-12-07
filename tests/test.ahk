@@ -202,10 +202,12 @@ LiveTest() {
         Sleep(300)
         Check("selection EN->RU", Text() == "привет мир", Codes(Text()))
         sel := SendMessage(0xB0, 0, 0, edit)  ; EM_GETSEL
-        Check("converted text selected again", (sel & 0xFFFF) = 0 && (sel >> 16) = 10, Format("{:#x}", sel))
+        Check("caret at the end of the converted text", (sel & 0xFFFF) = 10 && (sel >> 16) = 10, Format("{:#x}", sel))
+        Check("selection: layout switched to RU", pair.IsRu(LayoutFix.LayoutOf(hwnd)))
         Pause1()
         Sleep(300)
         Check("selection back", Text() == "ghbdtn vbh", Codes(Text()))
+        Check("selection back: layout EN", !pair.IsRu(LayoutFix.LayoutOf(hwnd)))
 
         ControlSetText("ab", edit)
         LayoutFix.Reset()
