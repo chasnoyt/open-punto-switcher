@@ -7,6 +7,7 @@
 
 ![Строка, набранная в английской раскладке, выделяется Shift+Home и по Pause становится русским текстом](docs/demo.gif)
 
+[![install](https://github.com/chasnoyt/open-punto-switcher/actions/workflows/install.yml/badge.svg)](https://github.com/chasnoyt/open-punto-switcher/actions/workflows/install.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![AutoHotkey v2](https://img.shields.io/badge/AutoHotkey-v2-334455)
