@@ -1,0 +1,19 @@
+# open-punto-switcher
+
+> Open source Punto Switcher alternative for Windows 10/11: press Pause to fix text typed in the wrong keyboard
+> layout (English <-> Russian, e.g. "ghbdtn" -> "привет"), and the keyboard layout switches too. No auto-switching,
+> no network, nothing typed is written to disk. AutoHotkey v2, MIT license.
+
+- Pause right after typing: the last word is retyped in the other layout; Pause again turns it back.
+- Pause with a selection: the selected text is converted in place, the caret is left at its end, the layout switches.
+- Terminals (Windows Terminal, conhost, mintty, PuTTY, ConEmu): the terminal's own selection is fixed in place when
+  it is the end of what was just typed; otherwise the fixed text goes to the clipboard.
+- Install: `git clone https://github.com/chasnoyt/open-punto-switcher` then
+  `powershell -ExecutionPolicy Bypass -File .\install.ps1` (installs for the current user, no administrator rights).
+
+## Docs
+
+- [README (Russian, with an English section)](README.md): features, install, privacy, FAQ, known limits
+- [AGENTS.md](AGENTS.md): code layout, test commands, rules for contributors
+- [SECURITY.md](SECURITY.md): what the program reads and keeps, how to report a problem
+- [CHANGELOG.md](CHANGELOG.md)

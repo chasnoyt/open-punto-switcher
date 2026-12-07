@@ -113,7 +113,8 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\open-punto-
 
 Набранный и выделенный текст в журналы не пишется. В памяти программа держит последние 300 набранных символов
 (для исправления слова) и до 4000 символов, набранных в одном окне после последнего Enter (чтобы узнать в терминале
-собственный текст). На диск они не попадают. Сетевых обращений нет.
+собственный текст). На диск они не попадают. Сетевых обращений нет. Подробнее и как сообщить о проблеме —
+[SECURITY.md](SECURITY.md).
 
 ## Тесты
 
@@ -185,6 +186,12 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 The installer offers to install AutoHotkey v2 through winget, runs the tests, copies the program to
 `%LOCALAPPDATA%\Programs\open-punto-switcher` and adds a Startup shortcut. Uninstall:
 `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\open-punto-switcher\uninstall.ps1"`.
+
+## Участие
+
+Ошибки и пожелания — в [issues](https://github.com/chasnoyt/open-punto-switcher/issues) (шаблон подскажет, какие строки
+журнала приложить). Устройство кода, команды тестов и правила для правок — в [AGENTS.md](AGENTS.md), история версий —
+в [CHANGELOG.md](CHANGELOG.md). Если программа пригодилась, поставьте звезду: так её проще найти другим.
 
 ## Лицензия
 

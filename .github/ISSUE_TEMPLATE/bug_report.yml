@@ -1,0 +1,31 @@
+name: Ошибка / Bug
+description: Pause сработал не так или не сработал / Pause did the wrong thing or nothing
+labels: [bug]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: Программа / Application
+      description: Где нажимали Pause (Chrome, Telegram, Windows Terminal...) / Where Pause was pressed
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что сделали и что получилось / Steps and result
+      description: Что набрали или выделили, что ожидали, что вышло / What was typed or selected, expected, got
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: events.log
+      description: |
+        Строки из %LOCALAPPDATA%\open-punto-switcher\events.log около этого момента (текста там нет).
+        Lines of events.log around that moment (they contain no text).
+      render: text
+  - type: input
+    id: windows
+    attributes:
+      label: Windows
+      placeholder: Windows 11 24H2
