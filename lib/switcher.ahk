@@ -395,6 +395,7 @@ class LayoutFix {
         LayoutFix.OwnSeq := DllCall("GetClipboardSequenceNumber", "uint")
         ToolTip("open-punto-switcher: " reasonRu ".`nИсправленный текст в буфере обмена (Ctrl+V).")
         SetTimer(() => ToolTip(), -4000)
+        LayoutFix.SwitchLayout(hwnd, typedRu ? LayoutFix.Pair.En : LayoutFix.Pair.Ru)  ; to type on after pasting it
         LayoutFix.Log(Format("terminal: {}; {} chars {} put on the clipboard {}", reason, StrLen(text)
             , typedRu ? "RU->EN" : "EN->RU", where))
     }
