@@ -4,6 +4,8 @@
 `привет`, `руддщ` → `hello`), по клавише **Pause** и сразу переключает раскладку. Без автопереключения, без сети, без
 записи набранного текста на диск. Работает в браузерах, мессенджерах, редакторах и терминалах (Windows Terminal).
 
+![Строка, набранная в английской раскладке, выделяется Shift+Home и по Pause становится русским текстом](docs/demo.gif)
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![AutoHotkey v2](https://img.shields.io/badge/AutoHotkey-v2-334455)
@@ -139,6 +141,7 @@ supervisor.ahk            «демон»: держит программу зап
 install.ps1, uninstall.ps1
 lib\ahk.ps1               поиск AutoHotkey и запуск тестов (общий для скриптов PowerShell)
 tests\                    test.ahk, test-target.ahk, run-tests.ps1
+docs\demo.gif             демо для этой страницы
 ```
 
 ## Вопросы
@@ -163,7 +166,7 @@ tests\                    test.ahk, test-target.ahk, run-tests.ps1
 
 **Open source Punto Switcher alternative for Windows: a wrong keyboard layout fixer.** Typed `ghbdtn` instead of
 `привет`? Press **Pause**: the last word (or the selected text) is retyped in the right layout, the caret is left at
-its end, and the keyboard layout is switched so you can keep typing. English ↔ Russian.
+its end, and the keyboard layout is switched so you can keep typing. English ↔ Russian (demo at the top of this page).
 
 - Native: conversion tables are built from the layouts installed in Windows (`ToUnicodeEx`), the layout is switched
   with the standard Windows message, works in elevated windows (UI Access) and terminals.
