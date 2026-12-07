@@ -1,4 +1,4 @@
-; Tests for open-punto-switcher. Usage: AutoHotkey64.exe test.ahk <result file> [live|uia] (or tests\run-tests.ps1)
+; Tests for open-punto-switcher. Usage: AutoHotkey64.exe test.ahk <result file> [live|uia|layouts] (or tests\run-tests.ps1)
 ; Without "live": tables and buffer logic only. With "live": also opens a window of its own (test-target.ahk, a
 ; standard Edit control in a separate process), waits for a click on it and types there for about five seconds
 ; (the clipboard is saved and put back, its content is never written out). Exit the running open-punto-switcher
@@ -26,29 +26,164 @@ Codes(s) {
     return Trim(r)
 }
 
-pair := LayoutPair.Installed()
-Check("EN+RU layouts installed", IsObject(pair))
-if !IsObject(pair) {
+; Layouts by KLID: loaded for the "layouts" mode, compared with what LayoutSet makes of them.
+KLID(id) => DllCall("LoadKeyboardLayoutW", "str", id, "uint", 0x80, "ptr")  ; KLF_NOTELLSHELL
+LayoutList() {
+    n := DllCall("GetKeyboardLayoutList", "int", 0, "ptr", 0, "int")
+    buf := Buffer(n * A_PtrSize, 0)
+    DllCall("GetKeyboardLayoutList", "int", n, "ptr", buf, "int")
+    list := []
+    loop n
+        list.Push(NumGet(buf, (A_Index - 1) * A_PtrSize, "ptr"))
+    return list
+}
+LangOf(list, lang) {
+    for h in list
+        if (h & 0xFFFF) = lang
+            return h
+    return 0
+}
+
+L := LayoutSet.Installed()
+Check("Latin + non-Latin layouts installed", IsObject(L))
+if !IsObject(L) {
     FileAppend("fails=" Fails "`n", Out, "UTF-8")
     ExitApp 1
 }
-Check("map size", pair.ToRu.Count >= 60 && pair.ToEn.Count >= 60, pair.ToRu.Count "/" pair.ToEn.Count)
-for en, ru in Map("g", "п", "G", "П", ";", "ж", "'", "э", "[", "х", "]", "ъ", ",", "б", ".", "ю", "``", "ё", "/", ".", "?", ",", "@", '"', "#", "№", "$", ";", "^", ":", "&", "?")
-    Check("EN " en " -> RU " ru, pair.Char(en, false) == ru, Codes(pair.Char(en, false)))
-; the comma of RU is Shift+/ ("?" in EN); the comma key of EN gives "б"
-Check("text EN->RU", pair.Text("ghbdtn? vbh!", false) == "привет, мир!", Codes(pair.Text("ghbdtn? vbh!", false)))
-Check("EN comma is RU б", pair.Text("ghbdtn,", false) == "приветб")
-Check("text RU->EN", pair.Text("руддщ цщкдв", true) == "hello world", Codes(pair.Text("руддщ цщкдв", true)))
-roundTrip := true
-for en, ru in pair.ToRu
-    if pair.Char(ru, true) != en
-        roundTrip := false
-Check("every key converts back", roundTrip)
+FileAppend("info " L.Describe() "`n", Out, "UTF-8")
+for h in L.Others {
+    p := L.Pairs[h], name := LayoutSet.Name(h)
+    letters := 0
+    loop 26
+        letters += p.ToOther.Has(Chr(0x60 + A_Index))
+    Check(name ": letter keys mapped", letters >= 20, letters "/26, map " p.ToOther.Count "/" p.ToLatin.Count)
+    ; Where two keys give one character (Belarusian ] and Shift+], Georgian legacy keys with and without Shift), it
+    ; goes back to the first of them: back and forth again must give the same character.
+    roundTrip := true, bad := ""
+    for lat, oth in p.ToOther
+        if L.Char(L.Char(oth, h, L.Latin), L.Latin, h) !== oth
+            roundTrip := false, bad .= Codes(lat) ">" Codes(oth) " "
+    Check(name ": every key converts back", roundTrip, bad)
+}
+ru := LangOf(L.Others, 0x0419)
+if ru {
+    L.LastOther := ru
+    for en, r in Map("g", "п", "G", "П", ";", "ж", "'", "э", "[", "х", "]", "ъ", ",", "б", ".", "ю", "``", "ё", "/", ".", "?", ",", "@", '"', "#", "№", "$", ";", "^", ":", "&", "?")
+        Check("EN " en " -> RU " r, L.Char(en, L.Latin, ru) == r, Codes(L.Char(en, L.Latin, ru)))
+    ; the comma of RU is Shift+/ ("?" in EN); the comma key of EN gives "б"
+    Check("text EN->RU", L.Text("ghbdtn? vbh!", L.Latin, ru) == "привет, мир!", Codes(L.Text("ghbdtn? vbh!", L.Latin, ru)))
+    Check("EN comma is RU б", L.Text("ghbdtn,", L.Latin, ru) == "приветб")
+    Check("text RU->EN", L.Text("руддщ цщкдв", ru, L.Latin) == "hello world", Codes(L.Text("руддщ цщкдв", ru, L.Latin)))
+    Check("selection mostly latin -> typed in Latin", L.Source("ghbdtn мир", ru) = L.Latin)
+    Check("selection mostly cyrillic -> typed in RU", L.Source("руддщ w", L.Latin) = ru)
+    Check("selection without letters -> window layout", L.Source("123", ru) = ru && L.Source("123", L.Latin) = L.Latin)
+    Check("Latin selection goes to the window's layout", L.Target(L.Latin, ru) = ru)
+    Check("RU selection goes to Latin", L.Target(ru, ru) = L.Latin)
+} else
+    FileAppend("info no Russian layout: Russian samples skipped`n", Out, "UTF-8")
 
-B(s, ru := false) {
+; "layouts": load more layouts for a moment and check each one (the list is put back as it was).
+if (A_Args.Length > 1 && A_Args[2] = "layouts") {
+    before := LayoutList()
+    samples := [
+        ["00000409", "en"],
+        ["00000422", "uk", "s", "і", "]", "ї", "'", "є"],
+        ["00000423", "be", "o", "ў", "s", "ы"],
+        ["00000402", "bg"],
+        ["00000C1A", "sr", "q", "љ", "w", "њ"],
+        ["0000043F", "kk"],
+        ["00000408", "el", "a", "α", "s", "σ", "b", "β"],
+        ["0000040D", "he", "t", "א", "c", "ב"],
+        ["00000401", "ar", "h", "ا", "f", "ب"],
+        ["00000429", "fa"],
+        ["00000437", "ka-legacy", "a", "ფ"],
+        ["00010437", "ka", "a", "ა", "b", "ბ"],
+        ["0000042B", "hy"],
+        ["0000041E", "th"],
+        ["00000439", "hi", "k", "क"],
+        ["00000419", "ru", "q", "й", "``", "ё"]]
+    loaded := [], hkls := []
+    for s in samples {
+        h := KLID(s[1])
+        Check("load " s[2], h != 0)
+        hkls.Push(h)
+    }
+    for h in LayoutList() {
+        isNew := true
+        for old in before
+            if old = h
+                isNew := false
+        if isNew
+            loaded.Push(h)
+    }
+    try {
+        LS := LayoutSet.Installed(hkls)
+        Check("set built", IsObject(LS))
+        Check("Latin is English", IsObject(LS) && LS.Latin = hkls[1])
+        for s in samples {
+            if A_Index = 1
+                continue
+            h := hkls[A_Index]
+            Check(s[2] ": non-Latin", IsObject(LS) && LS.IsOther(h), Format("{:#x}", h))
+            if !(IsObject(LS) && LS.IsOther(h))
+                continue
+            p := LS.Pairs[h]
+            letters := 0
+            loop 26
+                letters += p.ToOther.Has(Chr(0x60 + A_Index))
+            Check(s[2] ": letter keys mapped", letters >= 20, letters "/26, map " p.ToOther.Count "/" p.ToLatin.Count)
+            roundTrip := true, bad := ""
+            for lat, oth in p.ToOther
+                if LS.Char(LS.Char(oth, h, LS.Latin), LS.Latin, h) !== oth
+                    roundTrip := false, bad .= Codes(lat) ">" Codes(oth) " "
+            Check(s[2] ": every key converts back", roundTrip, bad)
+            i := 3
+            while i < s.Length {
+                c := LS.Char(s[i], LS.Latin, h)
+                Check(s[2] ": " s[i] " -> " s[i + 1], c == s[i + 1], Codes(c))
+                Check(s[2] ": " s[i + 1] " -> " s[i], LS.Char(s[i + 1], h, LS.Latin) == s[i])
+                i += 2
+            }
+            word := "", src := ""
+            for k in ["q", "w", "e", "r", "t", "y"] {
+                src .= k, word .= LS.Char(k, LS.Latin, h)
+            }
+            Check(s[2] ": word back to Latin", LS.Text(word, h, LS.Latin) == src, Codes(word))
+            two := LayoutSet.Installed([hkls[1], h])
+            Check(s[2] ": selection source", two.Source(word, two.Latin) = h)
+            ; with all of them: letters several layouts share go by the window's layout
+            Check(s[2] ": shared letters go by the window", LS.Text(word, LS.Source(word, h), LS.Latin) == src)
+        }
+        uk := hkls[2], ru2 := hkls[hkls.Length]
+        LU := LayoutSet.Installed([hkls[1], ru2, uk])
+        Check("RU+UK: Ukrainian word by its letters", LU.Source("привіт", LU.Latin) = uk)
+        Check("RU+UK: Russian word by its letters", LU.Source("съешь", LU.Latin) = ru2)
+        LU.Remember(uk)
+        Check("RU+UK: Latin goes to the last one typed in", LU.Partner(LU.Latin) = uk)
+        LU.Remember(ru2)
+        Check("RU+UK: Latin goes to the last one typed in (2)", LU.Partner(LU.Latin) = ru2)
+        Check("unknown layout counts as Latin", LU.Partner(0x04070407) = ru2)
+    } catch as e
+        Check("layouts run", false, e.Message)
+    for h in loaded
+        DllCall("UnloadKeyboardLayout", "ptr", h)
+    after := LayoutList()
+    same := after.Length = before.Length
+    for h in before {
+        found := false
+        for a in after
+            found := found || a = h
+        same := same && found
+    }
+    Check("layout list put back", same, before.Length " -> " after.Length)
+    FileAppend("fails=" Fails "`n", Out, "UTF-8")
+    ExitApp Fails ? 1 : 0
+}
+
+B(s, hkl := 0) {
     b := []
     loop parse s
-        b.Push([A_LoopField, ru])
+        b.Push([A_LoopField, hkl])
     return b
 }
 s := LastWordSpan(B("abc def"))
@@ -56,10 +191,6 @@ Check("last word", s && s.start = 5 && s.word = 3 && s.trail = 0)
 s := LastWordSpan(B("abc def  "))
 Check("last word + trailing spaces", s && s.start = 5 && s.word = 3 && s.trail = 2)
 Check("no word", !LastWordSpan(B("   ")) && !LastWordSpan([]))
-Check("selection mostly latin -> typed EN", SelectionTypedRu("ghbdtn мир", true) = false)
-Check("selection mostly cyrillic -> typed RU", SelectionTypedRu("руддщ w", false) = true)
-Check("selection without letters -> window layout", SelectionTypedRu("123", true) = true)
-
 t := TailSpan(B("cd ghbdtn vbh"), "vbh")
 Check("tail: last word", t && t.from = 11 && t.to = 13)
 t := TailSpan(B("cd ghbdtn vbh  "), "ghbdtn vbh")
@@ -126,7 +257,13 @@ return
 
 LiveTest() {
     global Fails
-    pair := LayoutFix.Pair
+    L := LayoutFix.Layouts, en := L.Latin, ru := LangOf(L.Others, 0x0419)
+    if !ru {
+        Check("live: a Russian layout installed", false)
+        return Finish(0)
+    }
+    L.LastOther := ru
+    IsRu(h) => L.Find(h) = ru
     clipBefore := "", hadText := false
     try clipBefore := A_Clipboard, hadText := clipBefore != ""
     Run('"' A_AhkPath '" "' A_ScriptDir '\test-target.ahk"', , , &pid)
@@ -143,9 +280,9 @@ LiveTest() {
         return Finish(pid)
     }
     Sleep(300)
-    DllCall("PostMessageW", "ptr", edit, "uint", 0x50, "ptr", 0, "ptr", pair.En)
+    DllCall("PostMessageW", "ptr", edit, "uint", 0x50, "ptr", 0, "ptr", en)
     Sleep(200)
-    Check("notepad in EN", !pair.IsRu(LayoutFix.LayoutOf(hwnd)))
+    Check("notepad in EN", !IsRu(LayoutFix.LayoutOf(hwnd)))
 
     Type(keys) {
         if !WinActive(hwnd)
@@ -171,10 +308,10 @@ LiveTest() {
         Check("typed", Text() == "ghbdtn", Codes(Text()))
         Pause1()
         Check("Pause: word EN->RU", Text() == "привет", Codes(Text()))
-        Check("layout switched to RU", pair.IsRu(LayoutFix.LayoutOf(hwnd)))
+        Check("layout switched to RU", IsRu(LayoutFix.LayoutOf(hwnd)))
         Pause1()
         Check("Pause again: back to EN", Text() == "ghbdtn", Codes(Text()))
-        Check("layout back to EN", !pair.IsRu(LayoutFix.LayoutOf(hwnd)))
+        Check("layout back to EN", !IsRu(LayoutFix.LayoutOf(hwnd)))
 
         Clear()
         Type("ghbdtn ")
@@ -182,14 +319,14 @@ LiveTest() {
         Check("trailing space kept", Text() == "привет ", Codes(Text()))
 
         Clear()
-        DllCall("PostMessageW", "ptr", edit, "uint", 0x50, "ptr", 0, "ptr", pair.En)
+        DllCall("PostMessageW", "ptr", edit, "uint", 0x50, "ptr", 0, "ptr", en)
         Sleep(150)
         Type("ghbx{BS}dtn")
         Pause1()
         Check("backspace inside the word", Text() == "привет", Codes(Text()))
 
         Clear()
-        DllCall("PostMessageW", "ptr", edit, "uint", 0x50, "ptr", 0, "ptr", pair.En)
+        DllCall("PostMessageW", "ptr", edit, "uint", 0x50, "ptr", 0, "ptr", en)
         Sleep(150)
         Type("ghbdtn{Left}")
         Pause1()
@@ -203,11 +340,11 @@ LiveTest() {
         Check("selection EN->RU", Text() == "привет мир", Codes(Text()))
         sel := SendMessage(0xB0, 0, 0, edit)  ; EM_GETSEL
         Check("caret at the end of the converted text", (sel & 0xFFFF) = 10 && (sel >> 16) = 10, Format("{:#x}", sel))
-        Check("selection: layout switched to RU", pair.IsRu(LayoutFix.LayoutOf(hwnd)))
+        Check("selection: layout switched to RU", IsRu(LayoutFix.LayoutOf(hwnd)))
         Pause1()
         Sleep(300)
         Check("selection back", Text() == "ghbdtn vbh", Codes(Text()))
-        Check("selection back: layout EN", !pair.IsRu(LayoutFix.LayoutOf(hwnd)))
+        Check("selection back: layout EN", !IsRu(LayoutFix.LayoutOf(hwnd)))
 
         ControlSetText("ab", edit)
         LayoutFix.Reset()

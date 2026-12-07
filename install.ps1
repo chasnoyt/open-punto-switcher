@@ -5,7 +5,7 @@
 .DESCRIPTION
   1. Finds AutoHotkey v2; installs it with winget when it is missing (asks first, needs administrator rights once:
      only an administrator install gets AutoHotkey64_UIA.exe, which lets the script work in elevated windows).
-  2. Runs the tests (they also check that an English and a Russian keyboard layout are installed).
+  2. Runs the tests (they also check that a Latin keyboard layout, such as English, and a non-Latin one, such as Russian, Ukrainian, Greek or Hebrew, are installed).
   3. Copies the program to %LOCALAPPDATA%\Programs\open-punto-switcher.
   4. Autostart: a shortcut to supervisor.ahk in the user's Startup folder (no administrator rights, no services).
   5. Starts the supervisor and waits for the script to report its start in its log.
@@ -81,7 +81,7 @@ function Wait-ScriptStart([datetime]$Since, [int]$TimeoutSec) {
                         [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$t)) { continue }
                 if ($t -lt $Since) { continue }
                 $msg = $line.Substring(20)
-                if ($msg -like 'start:*' -or $msg -like 'no English*') { return $msg }
+                if ($msg -like 'start:*' -or $msg -like 'no English*' -or $msg -like 'no Latin*') { return $msg }
             }
         }
         Start-Sleep -Milliseconds 500
@@ -125,8 +125,8 @@ $r = Invoke-AhkTests -Exe $ahk.Exe -Root $PSScriptRoot
 if ($r.Fails -ne 0) {
     $r.Lines | Where-Object { $_ -like 'FAIL*' } | ForEach-Object { Write-Note $_ }
     $r.Errors | ForEach-Object { Write-Note $_ }
-    if ($r.Lines | Where-Object { $_ -like 'FAIL*EN+RU layouts installed*' }) {
-        Stop-Install 'an English and a Russian keyboard layout are both needed: Settings > Time & Language > Language & region > add English and Russian (each brings its keyboard), then run this script again.'
+    if ($r.Lines | Where-Object { $_ -like 'FAIL*Latin + non-Latin layouts installed*' }) {
+        Stop-Install 'two keyboard layouts are needed: a Latin one (English) and a non-Latin one (Russian, Ukrainian, Greek, Hebrew, Arabic, Georgian...). Settings > Time & Language > Language & region > add the languages (each brings its keyboard), then run this script again.'
     }
     Stop-Install "tests failed ($($r.Fails)); nothing was installed."
 }
@@ -186,8 +186,8 @@ $started = Wait-ScriptStart -Since $since -TimeoutSec 20
 if (-not $started) {
     Stop-Install "no start line in $LogDir\events.log within 20 s; see $LogDir\supervisor.log"
 }
-if ($started -like 'no English*') {
-    Stop-Install 'the script found no English + Russian layout pair'
+if ($started -like 'no English*' -or $started -like 'no Latin*') {
+    Stop-Install 'the script found no Latin + non-Latin layout pair'
 }
 Write-Note "running ($started)"
 Write-Host ''

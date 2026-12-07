@@ -4,7 +4,7 @@ open-punto-switcher sees every key you type: it has to, to know the last word. T
 
 - **Memory only.** The last 300 typed characters (to fix a word) and up to 4000 characters typed in one window since
   the last Enter (to recognise your own text in a terminal). Nothing typed or selected is written to disk.
-- **Log.** `%LOCALAPPDATA%\open-punto-switcher\events.log` holds events only: lengths, direction (RU->EN), window
+- **Log.** `%LOCALAPPDATA%\open-punto-switcher\events.log` holds events only: lengths, direction (ru-RU->en-US), window
   class and process name. Never the text.
 - **Clipboard.** A selection is converted through the clipboard; the previous content is put back, and the converted
   text is marked so that Windows clipboard history and clipboard managers skip it.

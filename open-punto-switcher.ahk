@@ -1,10 +1,10 @@
-; open-punto-switcher: Pause converts the last word typed in the wrong keyboard layout (EN <-> RU) and switches the
+; open-punto-switcher: Pause converts the last word typed in the wrong keyboard layout (Latin <-> non-Latin, e.g. EN <-> RU) and switches the
 ; layout; with nothing typed since the caret moved, it converts the selection instead. See README.md.
 ; Normally started by supervisor.ahk, which keeps it running, under AutoHotkey64_UIA.exe (UI Access: elevated windows
 ; too). Started without UI Access (a double click), it restarts itself under AutoHotkey64_UIA.exe when there is one.
 ; Argument --exit: closes the running copy of this script and exits (uninstall.ps1).
 ; Log, events only (lengths, directions, window classes; never the text): %LOCALAPPDATA%\open-punto-switcher\events.log
-; Exit codes: 0 closed on purpose, 2 no English + Russian layout pair (supervisor.ahk acts on them).
+; Exit codes: 0 closed on purpose, 2 no Latin + non-Latin layout pair (supervisor.ahk acts on them).
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 #UseHook true

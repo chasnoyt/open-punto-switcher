@@ -1,4 +1,5 @@
-# A fresh install on clean Windows machines: AutoHotkey v2 through winget, the tests, the start, the uninstall.
+# A fresh install on clean Windows machines: AutoHotkey v2 through winget, the tests, the start, the other layouts,
+# the uninstall.
 # windows-2022 is built like Windows 10 (21H2), windows-2025 like Windows 11 (24H2).
 name: install
 on:
@@ -40,6 +41,9 @@ jobs:
         run: |
           Get-Content "$env:LOCALAPPDATA\open-punto-switcher\events.log"
           Get-CimInstance Win32_Process -Filter "Name LIKE 'AutoHotkey%'" | Select-Object ProcessId, Name | Format-Table
+      - name: Other layouts (Ukrainian, Greek, Hebrew, Arabic, Georgian, Hindi...)
+        shell: powershell
+        run: .\tests\run-tests.ps1 -Mode layouts
       - name: uninstall.ps1
         shell: powershell
         run: |

@@ -3,7 +3,10 @@
   Runs the tests of open-punto-switcher; exit code 0 when every check passes.
 
 .PARAMETER Mode
-  logic (default): conversion tables and buffer logic; needs the English and Russian layouts installed.
+  logic (default): conversion tables and buffer logic; needs a Latin and a non-Latin layout installed
+        (Russian samples run when Russian is one of them).
+  layouts: loads Ukrainian, Belarusian, Bulgarian, Serbian, Kazakh, Greek, Hebrew, Arabic, Persian, Georgian,
+        Armenian and Thai layouts for a moment, checks the tables of each, then puts the layout list back.
   uia: reads the selection of every Windows Terminal window through UI Automation (lengths only).
   live: types into a test window of its own: click it when it appears and keep hands off the keyboard for about
         5 seconds. Exit the running open-punto-switcher first (its tray icon): both would react to Pause.
@@ -12,7 +15,7 @@
   powershell -ExecutionPolicy Bypass -File .\tests\run-tests.ps1
 #>
 [CmdletBinding()]
-param([ValidateSet('logic', 'uia', 'live')][string]$Mode = 'logic')
+param([ValidateSet('logic', 'layouts', 'uia', 'live')][string]$Mode = 'logic')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root 'lib\ahk.ps1')

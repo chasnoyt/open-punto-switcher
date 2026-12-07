@@ -4,7 +4,7 @@
 ; What it does on the exit code of the script:
 ;   0      closed on purpose (tray menu Exit, uninstall.ps1, replaced by another copy): the supervisor exits as well,
 ;          so Exit in the tray menu means "off until the next logon";
-;   2      no English + Russian layout pair: started again every minute (a layout can be added later);
+;   2      no Latin + non-Latin layout pair: started again every minute (a layout can be added later);
 ;   other  (a crash) started again after 1, 2, 4 ... 60 s; the delay starts over after 10 minutes of running.
 ; Argument (tests): the script to keep running instead of open-punto-switcher.ahk next to this file.
 ; Log: %LOCALAPPDATA%\open-punto-switcher\supervisor.log
@@ -43,7 +43,7 @@ loop {
     }
     if code = 2 {
         if !noLayouts
-            Log("no English + Russian layout pair: trying again every minute")
+            Log("no Latin + non-Latin layout pair: trying again every minute")
         noLayouts := true
         Sleep(60000)
         continue

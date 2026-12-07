@@ -1,4 +1,5 @@
-; open-punto-switcher: Pause converts the last word typed in the wrong keyboard layout (EN <-> RU), or the selection.
+; open-punto-switcher: Pause converts the last word typed in the wrong keyboard layout (Latin <-> a non-Latin layout:
+; Russian, Ukrainian, Greek, Hebrew, Arabic, Georgian...), or the selection.
 ; Library part: layout tables, keystroke buffer, conversion. open-punto-switcher.ahk starts it; tests\test.ahk drives it.
 ;
 ; Terminals (Windows Terminal and other consoles): the selection is replaced in place in two cases.
@@ -10,12 +11,13 @@
 ; Otherwise the converted text goes to the clipboard and a tooltip says so.
 #Requires AutoHotkey v2.0
 
-; Conversion tables between two keyboard layouts, built from the layouts themselves (ToUnicodeEx per scan code),
-; so every physical key maps to the character it gives in the other layout.
+; Conversion tables between a Latin keyboard layout and a non-Latin one (Cyrillic, Greek, Hebrew, Arabic, Georgian,
+; Armenian...), built from the layouts themselves (ToUnicodeEx per scan code), so every physical key maps to the
+; character it gives in the other layout.
 class LayoutPair {
-    __New(en, ru) {
-        this.En := en, this.Ru := ru
-        this.ToRu := Map(), this.ToEn := Map()
+    __New(latin, other) {
+        this.Latin := latin, this.Other := other
+        this.ToOther := Map(), this.ToLatin := Map()
         state := Buffer(256, 0), out := Buffer(32, 0)
         scs := []
         loop 0x35 - 0x02 + 1
@@ -24,14 +26,14 @@ class LayoutPair {
         for shift in [0, 0x80] {
             NumPut("uchar", shift, state, 0x10)  ; VK_SHIFT
             for sc in scs {
-                a := LayoutPair.CharOf(sc, state, en, out)
-                b := LayoutPair.CharOf(sc, state, ru, out)
+                a := LayoutPair.CharOf(sc, state, latin, out)
+                b := LayoutPair.CharOf(sc, state, other, out)
                 if (a = "" || b = "" || a == b)
                     continue
-                if !this.ToRu.Has(a)
-                    this.ToRu[a] := b
-                if !this.ToEn.Has(b)
-                    this.ToEn[b] := a
+                if !this.ToOther.Has(a)
+                    this.ToOther[a] := b
+                if !this.ToLatin.Has(b)
+                    this.ToLatin[b] := a
             }
         }
     }
@@ -48,41 +50,153 @@ class LayoutPair {
         return Ord(ch) < 0x20 ? "" : ch
     }
 
-    ; One character typed in the other layout: typedRu = it was typed while the RU layout was active.
-    Char(ch, typedRu) {
-        m := typedRu ? this.ToEn : this.ToRu
-        return m.Has(ch) ? m[ch] : ch
-    }
-
-    ; Whole text typed in one layout.
-    Text(text, typedRu) {
-        out := ""
-        loop parse text
-            out .= this.Char(A_LoopField, typedRu)
-        return out
-    }
-
-    IsRu(hkl) => (hkl & 0xFFFF) = (this.Ru & 0xFFFF)
-
-    ; The two layouts installed for the user: the first English and the first Russian one. 0 if either is missing.
-    static Installed() {
-        n := DllCall("GetKeyboardLayoutList", "int", 0, "ptr", 0, "int")
-        buf := Buffer(n * A_PtrSize, 0)
-        DllCall("GetKeyboardLayoutList", "int", n, "ptr", buf, "int")
-        en := 0, ru := 0
-        loop n {
-            hkl := NumGet(buf, (A_Index - 1) * A_PtrSize, "ptr")
-            lang := hkl & 0x3FF
-            if (lang = 0x09 && !en)
-                en := hkl
-            else if (lang = 0x19 && !ru)
-                ru := hkl
-        }
-        return (en && ru) ? LayoutPair(en, ru) : 0
+    ; What the 26 letter keys give without Shift: {latin, other} counts of Latin and of non-Latin letters.
+    static Letters(hkl) {
+        state := Buffer(256, 0), out := Buffer(32, 0), latin := 0, other := 0
+        for range in [[0x10, 0x19], [0x1E, 0x26], [0x2C, 0x32]]
+            loop range[2] - range[1] + 1 {
+                ch := LayoutPair.CharOf(range[1] + A_Index - 1, state, hkl, out)
+                if ch = ""
+                    continue
+                o := Ord(ch)
+                if ((o >= 0x41 && o <= 0x5A) || (o >= 0x61 && o <= 0x7A))
+                    latin++
+                else if (o > 0x7F && IsLetter(ch))
+                    other++
+            }
+        return {latin: latin, other: other}
     }
 }
 
-; The last word of a keystroke buffer (Array of [char, typedRu]): trailing spaces, then the run of non-spaces before
+IsLetter(ch) => DllCall("IsCharAlphaW", "ushort", Ord(ch), "int") != 0
+
+; The installed layouts this works with: one Latin layout (the first English one, else the first Latin one) and every
+; non-Latin one. Chinese, Japanese and Korean input methods have Latin letter keys (the IME composes): they count as Latin. Text typed in a non-Latin layout converts to the Latin one; text typed in the Latin layout converts to
+; the non-Latin layout typed in last (Remember), so with English, Russian and Ukrainian a word goes to the one in use.
+class LayoutSet {
+    __New(latin, others) {
+        this.Latin := latin, this.Others := others, this.LastOther := others[1], this.Pairs := Map()
+        for h in others
+            this.Pairs[h] := LayoutPair(latin, h)
+    }
+
+    ; From the layouts installed for the user (or the given list of HKLs); 0 without a Latin and a non-Latin one.
+    static Installed(list := 0) {
+        if !list {
+            n := DllCall("GetKeyboardLayoutList", "int", 0, "ptr", 0, "int")
+            buf := Buffer(n * A_PtrSize, 0)
+            DllCall("GetKeyboardLayoutList", "int", n, "ptr", buf, "int")
+            list := []
+            loop n
+                list.Push(NumGet(buf, (A_Index - 1) * A_PtrSize, "ptr"))
+        }
+        latin := 0, english := 0, others := []
+        for hkl in list {
+            k := LayoutPair.Letters(hkl)
+            if k.latin >= 20 {
+                if !latin
+                    latin := hkl
+                if (!english && (hkl & 0x3FF) = 0x09)
+                    english := hkl
+            } else if k.other >= 10  ; Devanagari: 14, its vowel signs are not letters
+                others.Push(hkl)
+        }
+        if english
+            latin := english
+        return (latin && others.Length) ? LayoutSet(latin, others) : 0
+    }
+
+    ; The layout of this set a window layout stands for: the same HKL, else the same language; 0 if none.
+    Find(hkl) {
+        if hkl = this.Latin
+            return hkl
+        for h in this.Others
+            if h = hkl
+                return h
+        if (hkl & 0xFFFF) = (this.Latin & 0xFFFF)
+            return this.Latin
+        for h in this.Others
+            if (h & 0xFFFF) = (hkl & 0xFFFF)
+                return h
+        return 0
+    }
+
+    IsOther(hkl) => (f := this.Find(hkl)) && f != this.Latin
+
+    Remember(hkl) {
+        if this.IsOther(hkl)
+            this.LastOther := this.Find(hkl)
+    }
+
+    ; The layout a text typed in `hkl` was meant for. A layout outside the set counts as Latin.
+    Partner(hkl) => this.IsOther(hkl) ? this.Latin : this.LastOther
+
+    Char(ch, from, to) {
+        if this.IsOther(from) {
+            m := this.Pairs[this.Find(from)].ToLatin
+        } else
+            m := this.Pairs[this.Find(to) || this.LastOther].ToOther
+        return m.Has(ch) ? m[ch] : ch
+    }
+
+    Text(text, from, to) {
+        out := ""
+        loop parse text
+            out .= this.Char(A_LoopField, from, to)
+        return out
+    }
+
+    ; A selection: the layout it was typed in, by its letters. More Latin letters: the Latin layout; more other letters:
+    ; the non-Latin layout whose keys give most of them; no letters: the layout of the window.
+    Source(text, windowHkl) {
+        lat := 0, oth := 0
+        loop parse text {
+            o := Ord(A_LoopField)
+            if ((o >= 0x41 && o <= 0x5A) || (o >= 0x61 && o <= 0x7A))
+                lat++
+            else if (o > 0x7F && IsLetter(A_LoopField))
+                oth++
+        }
+        if lat > oth
+            return this.Latin
+        if oth > lat {
+            ; a tie (letters several layouts share): the window's layout, else the one typed in last
+            win := this.Find(windowHkl), best := 0, bestN := -1
+            for h in this.Others {
+                n := 0, m := this.Pairs[h].ToLatin
+                loop parse text
+                    n += m.Has(A_LoopField)
+                if (n > bestN || (n = bestN && (h = win || (h = this.LastOther && best != win))))
+                    best := h, bestN := n
+            }
+            return best
+        }
+        return this.IsOther(windowHkl) ? this.Find(windowHkl) : this.Latin
+    }
+
+    ; Where a selection typed in `from` goes: the Latin layout, or the window's non-Latin layout, else the last one.
+    Target(from, windowHkl) {
+        if this.IsOther(from)
+            return this.Latin
+        return this.IsOther(windowHkl) ? this.Find(windowHkl) : this.LastOther
+    }
+
+    static Name(hkl) {
+        buf := Buffer(170, 0)
+        if DllCall("LCIDToLocaleName", "uint", hkl & 0xFFFF, "ptr", buf, "int", 85, "uint", 0, "int")
+            return StrGet(buf, "UTF-16")
+        return Format("{:04x}", hkl & 0xFFFF)
+    }
+
+    Describe() {
+        s := "latin=" LayoutSet.Name(this.Latin) " other="
+        for h in this.Others
+            s .= (A_Index > 1 ? "," : "") LayoutSet.Name(h) "(" this.Pairs[h].ToOther.Count ")"
+        return s
+    }
+}
+
+; The last word of a keystroke buffer (Array of [char, hkl typed in]): trailing spaces, then the run of non-spaces before
 ; them. Returns {start, word, trail} (1-based) or 0.
 LastWordSpan(buf) {
     i := buf.Length, trail := 0
@@ -122,27 +236,13 @@ MissingWords(sel, typed) {
 ; claude-code copies a space of its screen (a typed one or the cell after the text) as U+00A0: plain spaces again.
 PlainSpaces(s) => StrReplace(StrReplace(s, Chr(0xA0), " "), Chr(0x202F), " ")
 
-; Direction for a selection: the script with more letters is the one typed by mistake. No letters: the layout of the
-; window is the one it was typed in.
-SelectionTypedRu(text, windowRu) {
-    cyr := 0, lat := 0
-    loop parse text {
-        o := Ord(A_LoopField)
-        if (o >= 0x400 && o <= 0x4FF)
-            cyr++
-        else if ((o >= 0x41 && o <= 0x5A) || (o >= 0x61 && o <= 0x7A))
-            lat++
-    }
-    return cyr = lat ? windowRu : cyr > lat
-}
-
 class LayoutFix {
-    ; Buf: keystrokes typed at the caret (Array of [char, typedRu]) in window Hwnd.
+    ; Layouts: the LayoutSet. Buf: keystrokes typed at the caret (Array of [char, hkl typed in]) in window Hwnd.
     ; Span: {from, to} of Buf converted last as a whole (a selection); Pause converts it back while nothing is typed.
     ; Saved: Buf as it was when a mouse button went down (the selection is made after typing).
     ; Typed: everything typed in TypedHwnd since the last Enter, only to recognise a selection as typed text.
     ; Down/Up: the last left button press and release; LastKey: tick of the last non-modifier key.
-    static Pair := 0, Buf := [], Hwnd := 0, Span := 0, Saved := [], SavedHwnd := 0, Typed := "", TypedHwnd := 0
+    static Layouts := 0, Buf := [], Hwnd := 0, Span := 0, Saved := [], SavedHwnd := 0, Typed := "", TypedHwnd := 0
     static Down := 0, Up := 0, LastKey := 0, OwnSeq := 0, Ih := 0, Uia := 0, LogPath := "", Pending := "", Renders := []
     ; Keys that move the caret or edit around it: the buffer no longer ends at the caret.
     static ResetVks := LayoutFix.VkSet([0x09, 0x0D, 0x1B, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5D]
@@ -164,9 +264,9 @@ class LayoutFix {
         LayoutFix.LogPath := logPath
         SplitPath(logPath, , &dir)
         DirCreate(dir)
-        LayoutFix.Pair := LayoutPair.Installed()
-        if !LayoutFix.Pair {
-            LayoutFix.Log("no English + Russian layout pair installed: exit")
+        LayoutFix.Layouts := LayoutSet.Installed()
+        if !LayoutFix.Layouts {
+            LayoutFix.Log("no Latin + non-Latin layout pair installed: exit")
             return false
         }
         ih := InputHook("V I1 L0")  ; visible, ignores what this script sends, no text collection
@@ -182,7 +282,7 @@ class LayoutFix {
             Hotkey(key, (*) => LayoutFix.Reset())
         OnMessage(0x0305, (w, l, msg, hwnd) => LayoutFix.OnRenderFormat(w, hwnd))  ; WM_RENDERFORMAT
         OnMessage(0x0306, (w, l, msg, hwnd) => LayoutFix.OnRenderAll(hwnd))        ; WM_RENDERALLFORMATS
-        LayoutFix.Log(Format("start: en={:#x} ru={:#x} keys={}", LayoutFix.Pair.En, LayoutFix.Pair.Ru, LayoutFix.Pair.ToRu.Count))
+        LayoutFix.Log("start: " LayoutFix.Layouts.Describe())
         return true
     }
 
@@ -242,13 +342,14 @@ class LayoutFix {
             LayoutFix.Buf := [], LayoutFix.Hwnd := hwnd
         if hwnd != LayoutFix.TypedHwnd
             LayoutFix.Typed := "", LayoutFix.TypedHwnd := hwnd
-        ru := LayoutFix.Pair.IsRu(LayoutFix.LayoutOf(hwnd))
+        hkl := LayoutFix.LayoutOf(hwnd)
+        LayoutFix.Layouts.Remember(hkl)
         loop parse chars {
             if Ord(A_LoopField) < 0x20 {
                 LayoutFix.Reset()
                 return
             }
-            LayoutFix.Buf.Push([A_LoopField, ru])
+            LayoutFix.Buf.Push([A_LoopField, hkl])
             LayoutFix.Typed .= A_LoopField
         }
         if LayoutFix.Buf.Length > 300
@@ -285,13 +386,13 @@ class LayoutFix {
 
     ; The caret is at the end of Buf: retype Buf from position `from` on, converting positions from..to.
     static Retype(from, to, hwnd, what, where) {
-        buf := LayoutFix.Buf, pair := LayoutFix.Pair
-        lastRu := buf[to][2], text := "", conv := ""
+        buf := LayoutFix.Buf, L := LayoutFix.Layouts
+        src := buf[to][2], dst := L.Partner(src), text := "", conv := ""
         loop buf.Length - from + 1 {
             i := from + A_Index - 1, e := buf[i]
             if i <= to {
-                c := pair.Char(e[1], e[2])
-                buf[i] := [c, !e[2]]
+                to2 := L.Partner(e[2]), c := L.Char(e[1], e[2], to2)
+                buf[i] := [c, to2]
                 text .= c, conv .= c
             } else
                 text .= e[1]
@@ -300,9 +401,19 @@ class LayoutFix {
         SendText(text)
         if LayoutFix.TypedHwnd = hwnd
             LayoutFix.Typed .= " " conv
-        LayoutFix.SwitchLayout(hwnd, lastRu ? pair.En : pair.Ru)
-        LayoutFix.Log(Format("{}: {} chars {} {}", what, to - from + 1, lastRu ? "RU->EN" : "EN->RU", where))
+        LayoutFix.SwitchLayout(hwnd, dst)
+        LayoutFix.Log(Format("{}: {} chars {} {}", what, to - from + 1, LayoutFix.Direction(src, dst), where))
     }
+
+    ; A selection: the layout it was typed in, the one it was meant for, and the converted text.
+    static Direct(text, hwnd) {
+        L := LayoutFix.Layouts, win := LayoutFix.LayoutOf(hwnd)
+        src := L.Source(text, win), dst := L.Target(src, win)
+        L.Remember(src)
+        return {src: src, dst: dst, conv: L.Text(text, src, dst)}
+    }
+
+    static Direction(src, dst) => LayoutSet.Name(src) "->" LayoutSet.Name(dst)
 
     static ConvertInTerminal(hwnd, where) {
         own := "", uiaOk := true
@@ -346,9 +457,7 @@ class LayoutFix {
                 , LayoutFix.TypedHwnd = hwnd ? "yes" : "no"), "выделен не набранный в этой строке текст", where)
             return
         }
-        pair := LayoutFix.Pair
-        typedRu := SelectionTypedRu(sel, pair.IsRu(LayoutFix.LayoutOf(hwnd)))
-        conv := pair.Text(sel, typedRu)
+        d := LayoutFix.Direct(sel, hwnd), conv := d.conv
         if conv == sel {
             LayoutFix.Log(Format("cli selection: nothing to convert, {} chars {}", StrLen(sel), where))
             return
@@ -357,11 +466,11 @@ class LayoutFix {
         SendText(conv)
         LayoutFix.Buf := [], LayoutFix.Hwnd := hwnd
         loop parse conv
-            LayoutFix.Buf.Push([A_LoopField, !typedRu])
+            LayoutFix.Buf.Push([A_LoopField, d.dst])
         LayoutFix.Span := {from: 1, to: LayoutFix.Buf.Length}
         LayoutFix.Typed .= " " conv
-        LayoutFix.SwitchLayout(hwnd, typedRu ? pair.En : pair.Ru)
-        LayoutFix.Log(Format("cli selection: {} chars {} {}", StrLen(sel), typedRu ? "RU->EN" : "EN->RU", where))
+        LayoutFix.SwitchLayout(hwnd, d.dst)
+        LayoutFix.Log(Format("cli selection: {} chars {} {}", StrLen(sel), LayoutFix.Direction(d.src, d.dst), where))
     }
 
     ; Text the application copied on its own when a selection was made with the mouse in this window (claude-code
@@ -385,8 +494,7 @@ class LayoutFix {
 
     ; Not replaceable in place: the converted text goes to the clipboard.
     static ToClipboard(text, hwnd, reason, reasonRu, where) {
-        typedRu := SelectionTypedRu(text, LayoutFix.Pair.IsRu(LayoutFix.LayoutOf(hwnd)))
-        conv := LayoutFix.Pair.Text(text, typedRu)
+        d := LayoutFix.Direct(text, hwnd), conv := d.conv
         if conv == text {
             LayoutFix.Log(Format("terminal: nothing to convert, {} chars {}", StrLen(text), where))
             return
@@ -395,9 +503,9 @@ class LayoutFix {
         LayoutFix.OwnSeq := DllCall("GetClipboardSequenceNumber", "uint")
         ToolTip("open-punto-switcher: " reasonRu ".`nИсправленный текст в буфере обмена (Ctrl+V).")
         SetTimer(() => ToolTip(), -4000)
-        LayoutFix.SwitchLayout(hwnd, typedRu ? LayoutFix.Pair.En : LayoutFix.Pair.Ru)  ; to type on after pasting it
+        LayoutFix.SwitchLayout(hwnd, d.dst)  ; to type on after pasting it
         LayoutFix.Log(Format("terminal: {}; {} chars {} put on the clipboard {}", reason, StrLen(text)
-            , typedRu ? "RU->EN" : "EN->RU", where))
+            , LayoutFix.Direction(d.src, d.dst), where))
     }
 
     static UiaObject() {
@@ -467,8 +575,7 @@ class LayoutFix {
             LayoutFix.Log(Format("pause: no selection, the copy held {} {}", text = "" ? "no text" : "a whole line", where))
             return
         }
-        typedRu := SelectionTypedRu(text, LayoutFix.Pair.IsRu(LayoutFix.LayoutOf(hwnd)))
-        conv := LayoutFix.Pair.Text(text, typedRu)
+        d := LayoutFix.Direct(text, hwnd), conv := d.conv
         if conv == text {
             LayoutFix.Restore(saved)
             LayoutFix.Log(Format("selection: nothing to convert, {} chars {}", StrLen(text), where))
@@ -482,15 +589,15 @@ class LayoutFix {
             if !(InStr(conv, "`n") || InStr(conv, "`r")) {
                 LayoutFix.Buf := [], LayoutFix.Hwnd := hwnd
                 loop parse conv
-                    LayoutFix.Buf.Push([A_LoopField, !typedRu])
+                    LayoutFix.Buf.Push([A_LoopField, d.dst])
                 LayoutFix.Span := {from: 1, to: LayoutFix.Buf.Length}
             }
-            LayoutFix.SwitchLayout(hwnd, typedRu ? LayoutFix.Pair.En : LayoutFix.Pair.Ru)
+            LayoutFix.SwitchLayout(hwnd, d.dst)
         }
         readers := ""
         for pid in LayoutFix.Renders
             readers .= (readers = "" ? "" : ",") LayoutFix.ProcName(pid)
-        LayoutFix.Log(Format("selection: {} chars {} pasted={} read by={} {}", StrLen(text), typedRu ? "RU->EN" : "EN->RU"
+        LayoutFix.Log(Format("selection: {} chars {} pasted={} read by={} {}", StrLen(text), LayoutFix.Direction(d.src, d.dst)
             , pasted ? "yes" : "TIMEOUT", readers = "" ? "-" : readers, where))
     }
 
