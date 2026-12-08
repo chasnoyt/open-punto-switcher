@@ -26,7 +26,7 @@ network, nothing typed is written to disk.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tests\run-tests.ps1            # logic: tables and buffer
-powershell -ExecutionPolicy Bypass -File .\tests\run-tests.ps1 -Mode layouts # loads 14 layouts for a moment, checks each
+powershell -ExecutionPolicy Bypass -File .\tests\run-tests.ps1 -Mode layouts # loads 15 layouts for a moment, checks each
 powershell -ExecutionPolicy Bypass -File .\tests\run-tests.ps1 -Mode live # types into a test window of its own
 powershell -ExecutionPolicy Bypass -File .\install.ps1                    # runs the tests, installs, restarts
 ```
@@ -39,6 +39,6 @@ Before `-Mode live`, close the running copy with the interpreter it runs under (
 - Privacy is the product: never log or persist typed or selected text. The log holds events only (lengths,
   direction, window class, process name). No network calls.
 - `.ps1` files stay ASCII (Windows PowerShell 5.1 reads them without a BOM).
-- Code comments and log messages in English; the README is Russian first with an English section.
+- Code comments and log messages in English; README.md is English, README.ru.md is the same text in Russian: change both together.
 - A behaviour change needs a test in `tests/test.ahk` (the live mode covers caret, selection and layout switching).
 - Keep it small: one hotkey, one Latin layout plus the non-Latin ones installed, no settings UI.
